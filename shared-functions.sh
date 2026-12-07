@@ -233,18 +233,22 @@ maybe_configure_ssh_pq_kex() {
     return 0
   fi
   mkdir -p ~/.ssh
-  cat >> ~/.ssh/config <<EOF
+  # ssh uses the first value it finds, so these lines go at the top of the
+  # file, ahead of every Host block.
+  tmp=$(mktemp) || return 1
+  cat > "$tmp" <<EOF || return 1
+# Checks for post-quantum key exchange algorithms first, then falls back
+# to the other configured KexAlgorithms. On macOS this is
+# ecdh-sha2-nistp256, as of 12/7/2026.
+KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512
 
-Host *
-  # Uncomment to only allow post-quantum key exchange algorithms.
-  #
-  # KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com
-
-  # Checks for post-quantum key exchange algorithms first, then falls back
-  # to the other configured KexAlgorithms. On macOS this is
-  # ecdh-sha2-nistp256, as of 12/7/2026.
-  KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com
 EOF
+  if [ -e ~/.ssh/config ]; then
+    cat ~/.ssh/config >> "$tmp" || return 1
+  fi
+  # Write in place, not with mv, to keep a symlinked config and its mode.
+  cat "$tmp" > ~/.ssh/config
+  rm "$tmp"
   success "Added post-quantum KexAlgorithms to ~/.ssh/config"
 }
 
