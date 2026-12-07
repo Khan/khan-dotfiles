@@ -317,6 +317,7 @@ success "Running Khan mac-setup-normal.sh\n"
 
 update_path
 maybe_generate_ssh_keys
+maybe_configure_ssh_pq_kex
 register_ssh_keys
 install_wget
 install_openssl

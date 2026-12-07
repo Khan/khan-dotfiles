@@ -77,6 +77,7 @@ check_dependencies() {
 
     # Make sure we have the ssh keys we need to pull from git.
     maybe_generate_ssh_keys  # in shared-functions.sh
+    maybe_configure_ssh_pq_kex  # in shared-functions.sh
 }
 
 install_dotfiles() {
