@@ -219,6 +219,39 @@ maybe_generate_ssh_keys() {
   return 0
 }
 
+# Prefer post-quantum key exchanges in ~/.ssh/config.
+maybe_configure_ssh_pq_kex() {
+  info "Checking ssh key exchange config"
+  # An ssh that doesn't know an algorithm in KexAlgorithms refuses to run
+  # at all, which would break git.
+  if ! ssh -Q kex | grep -qx mlkem768x25519-sha256; then
+    warn "Your ssh doesn't support mlkem768x25519-sha256, skipping"
+    return 0
+  fi
+  if grep -qi '^[[:space:]]*KexAlgorithms' ~/.ssh/config 2>/dev/null; then
+    success "~/.ssh/config already sets KexAlgorithms"
+    return 0
+  fi
+  mkdir -p ~/.ssh
+  # ssh uses the first value it finds, so these lines go at the top of the
+  # file, ahead of every Host block.
+  tmp=$(mktemp) || return 1
+  cat > "$tmp" <<EOF || return 1
+# Checks for post-quantum key exchange algorithms first, then falls back
+# to the other configured KexAlgorithms. On macOS this is
+# ecdh-sha2-nistp256, as of 12/7/2026.
+KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512
+
+EOF
+  if [ -e ~/.ssh/config ]; then
+    cat ~/.ssh/config >> "$tmp" || return 1
+  fi
+  # Write in place, not with mv, to keep a symlinked config and its mode.
+  cat "$tmp" > ~/.ssh/config
+  rm "$tmp"
+  success "Added post-quantum KexAlgorithms to ~/.ssh/config"
+}
+
 # If we exit unexpectedly, log this warning.
 # Scripts should call "trap exit_warning EXIT" near the top to enable,
 # then "trap - EXIT" just before exiting on success.
